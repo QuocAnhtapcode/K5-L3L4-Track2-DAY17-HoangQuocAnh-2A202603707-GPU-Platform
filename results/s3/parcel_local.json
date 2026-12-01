@@ -1,0 +1,62 @@
+{
+  "fingerprint": {
+    "python": "3.13.4",
+    "os": "Windows 11",
+    "machine": "AMD64",
+    "cpu_count": 32,
+    "node_hash": "03f5c8031c37",
+    "time": 1796140385.85461,
+    "nvidia_smi": {
+      "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+      "driver": "596.21",
+      "memory": "8188 MiB",
+      "uuid_hash": "b79cc13325e1"
+    },
+    "torch": "2.11.0+cu128",
+    "torch_cuda": "12.8",
+    "torch_hip": null,
+    "cuda_available": true,
+    "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+    "capability": [
+      8,
+      9
+    ],
+    "cudnn": 91900,
+    "mps_available": false
+  },
+  "checkpoint": "s1/ckpt_numpy-transform.pt",
+  "source": "First 256 CIFAR-10 lab test images, resized to 224×224 and JPEG quality 85",
+  "mean_jpeg_bytes": 5592.38671875,
+  "repeats": 3,
+  "warm_batches_per_size": 8,
+  "measurements": [
+    {
+      "batch": 1,
+      "timed_batches": 768,
+      "cpu_preprocess_img_s": 2380.4055429776395,
+      "jpeg_to_class_img_s": 316.27405443345043,
+      "jpeg_to_class_p95_ms_per_batch": 6.035200000042096
+    },
+    {
+      "batch": 8,
+      "timed_batches": 96,
+      "cpu_preprocess_img_s": 2660.569528213412,
+      "jpeg_to_class_img_s": 1329.182407429678,
+      "jpeg_to_class_p95_ms_per_batch": 9.454799999730312
+    },
+    {
+      "batch": 16,
+      "timed_batches": 48,
+      "cpu_preprocess_img_s": 2523.9379742552064,
+      "jpeg_to_class_img_s": 1623.55542152279,
+      "jpeg_to_class_p95_ms_per_batch": 12.391199999910896
+    },
+    {
+      "batch": 64,
+      "timed_batches": 12,
+      "cpu_preprocess_img_s": 2744.84127095641,
+      "jpeg_to_class_img_s": 2377.007650668982,
+      "jpeg_to_class_p95_ms_per_batch": 27.878999999302323
+    }
+  ]
+}

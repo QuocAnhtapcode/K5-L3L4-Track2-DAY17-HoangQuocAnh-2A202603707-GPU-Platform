@@ -1,0 +1,46 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: parcel-inference
+  namespace: logix-serving
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: parcel-inference
+  minReplicas: 2
+  maxReplicas: 3
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 15
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60
+  metrics:
+    - type: External
+      external:
+        metric:
+          name: parcel_queue_depth
+          selector:
+            matchLabels:
+              queue: parcel-online
+        target:
+          type: AverageValue
+          averageValue: '32'
+    - type: External
+      external:
+        metric:
+          name: parcel_arrival_rps
+          selector:
+            matchLabels:
+              queue: parcel-online
+        target:
+          type: AverageValue
+          averageValue: '840'

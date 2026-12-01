@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: parcel-inference
+  namespace: logix-serving
+spec:
+  replicas: 2
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 300
+  minReadySeconds: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: parcel-inference
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: parcel-inference
+    spec:
+      terminationGracePeriodSeconds: 45
+      nodeSelector:
+        cloud.google.com/gke-accelerator: nvidia-l4
+        workload-class: parcel-serving
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+        - key: workload-class
+          operator: Equal
+          value: parcel-serving
+          effect: NoSchedule
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: parcel-inference
+      containers:
+        - name: worker
+          # Example registry path. Publish the worker and its versioned weights before deploying.
+          image: asia-southeast1-docker.pkg.dev/logix-lab-example/parcel/worker:resnet18-v1
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: MODEL_PATH
+              value: /models/parcel-resnet18.pt
+            - name: QUEUE_NAME
+              value: parcel-online
+            - name: QUEUE_ENDPOINT
+              valueFrom:
+                secretKeyRef:
+                  name: parcel-broker
+                  key: url
+            - name: BATCH_MAX
+              value: '64'
+            - name: BATCH_WAIT_MS
+              value: '12'
+          resources:
+            requests:
+              cpu: '2'
+              memory: 6Gi
+              nvidia.com/gpu: 1
+            limits:
+              memory: 8Gi
+              nvidia.com/gpu: 1
+          startupProbe:
+            httpGet:
+              path: /startupz
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 1
+            failureThreshold: 45
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 2
+            timeoutSeconds: 1
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 1
+            failureThreshold: 3

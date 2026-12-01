@@ -19,14 +19,13 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 import torchvision
-import torchvision.transforms as T
 from PIL import Image
 
 from lab.common import DATA
 
 IMAGE_SIZE = 64          # the camera crop size used at the sorting station
 BATCH_SIZE = 16
-INFER_BATCH = 16
+INFER_BATCH = 64
 NUM_WORKERS = 0
 MEAN, STD = (0.491, 0.482, 0.447), (0.247, 0.243, 0.262)
 
@@ -35,14 +34,19 @@ class ParcelImages(torch.utils.data.Dataset):
     def __init__(self, split: str):
         d = np.load(DATA / "cifar10k.npz")
         self.x, self.y = d[f"x_{split}"], d[f"y_{split}"]
-        self.tf = T.Compose([T.ToTensor(), T.Normalize(MEAN, STD)])
+        self.mean = np.asarray(MEAN, dtype=np.float32)[:, None, None]
+        self.std = np.asarray(STD, dtype=np.float32)[:, None, None]
 
     def __len__(self):
         return len(self.y)
 
     def __getitem__(self, i):
         img = Image.fromarray(self.x[i]).resize((IMAGE_SIZE, IMAGE_SIZE), Image.BILINEAR)
-        return self.tf(img), int(self.y[i])
+        pixels = np.asarray(img).transpose(2, 0, 1).astype(np.float32, order="C")
+        pixels /= 255.0
+        pixels -= self.mean
+        pixels /= self.std
+        return torch.from_numpy(pixels), int(self.y[i])
 
 
 def build_model() -> torch.nn.Module:
@@ -65,10 +69,12 @@ def infer_loader():
 
 def train_one_epoch(model, opt, loader, device) -> list[float]:
     model.train()
+    use_bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
     losses = []
     for step, (x, y) in enumerate(loader):
         x, y = x.to(device), y.to(device)
-        loss = F.cross_entropy(model(x), y)
+        with torch.autocast(device_type=device.type, dtype=torch.bfloat16, enabled=use_bf16):
+            loss = F.cross_entropy(model(x), y)
         opt.zero_grad()
         loss.backward()
         opt.step()
@@ -79,9 +85,10 @@ def train_one_epoch(model, opt, loader, device) -> list[float]:
 
 
 def prepare_for_inference(model, device):
-    return model.to(device).eval()
+    model = model.to(device).eval()
+    return model.half() if device.type == "cuda" else model
 
 
 @torch.no_grad()
 def infer_step(model, x):
-    return model(x)
+    return model(x.to(dtype=next(model.parameters()).dtype))

@@ -1,0 +1,17 @@
+# Dự đoán speed-up so với sequential, lưu trước lần chạy matrix đầu tiên.
+n_workers: 8
+w1_route_cost:
+  threads: 0.95
+  processes: 3.0
+  async: 1.0
+  why: "W1 tính toán bằng Python thuần. GIL giới hạn threads, async trong harness vẫn chạy từng phép tính đồng bộ. Processes chạy nhiều interpreter, nhưng 16 task phải bù chi phí spawn và truyền dữ liệu."
+w2_checksum:
+  threads: 5.5
+  processes: 3.8
+  async: 1.0
+  why: "SHA-256 xử lý khối 1 MiB trong C và nhả GIL, nên dự đoán threads mở rộng tốt. Processes cũng chạy song song, nhưng phải tạo pool. Các phép băm CPU trong event loop vẫn chạy tuần tự."
+w3_remote_call:
+  threads: 7.5
+  processes: 5.0
+  async: 7.5
+  why: "96 lời gọi socket chủ yếu đợi server. Threads và async có thể chồng lấp thời gian đợi với tối đa 8 lời gọi cùng lúc. Processes cũng chồng lấp được I/O nhưng phải trả chi phí spawn."

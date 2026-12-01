@@ -1,0 +1,57 @@
+app:
+  name: LogiX-VN Parcel Sort
+  one_line: Phân loại ảnh vùng chứa kiện hàng cho gateway camera ở các trạm phân loại.
+load:
+  peak_rps: 2400
+  peak_to_avg: 2.6666666667
+  slo_p95_ms: 200
+  assumption_why: >-
+    Từ một gateway thử nghiệm lên 100 gateway. Mỗi gateway có tám làn, mỗi làn gửi ba ảnh mỗi giây trong sáu giờ cao điểm và trung bình nửa ảnh mỗi giây trong 18 giờ còn lại.
+tiers:
+  - name: parcel-gateway
+    kind: Deployment
+    bound: cpu
+    load_share: 1.0
+    per_replica_rps: 850
+    target_util: 0.65
+    replicas_peak: 5
+    replicas_min: 2
+    latency_s: 0.012
+    in_flight: 28.8
+    cold_start_s: 3
+    scale_signal: cpu
+    gpu: {type: none, per_replica: 0, sharing: none}
+  - name: parcel-inference
+    kind: Deployment
+    bound: gpu
+    load_share: 1.0
+    per_replica_rps: 1200
+    target_util: 0.7
+    replicas_peak: 3
+    replicas_min: 2
+    latency_s: 0.030
+    in_flight: 72
+    cold_start_s: 30
+    scale_signal: queue_depth
+    gpu: {type: NVIDIA L4, per_replica: 1, sharing: dedicated}
+evidence:
+  from_s1: {X_gpu_img_s: 8897.40667287623, T_cold_s: 0.2266621999997369}
+  from_s2: {queue_policy_p95_wait_s: 1, cpu_policy_p95_wait_s: 151}
+cost:
+  gpu_hour_usd: 0.90
+  gpu_hours_per_day_min: 48
+  gpu_hours_per_day_peak: 72
+  usd_per_1k_requests: 0.000627893519
+failure_modes:
+  - what: Camera mất nét hoặc crop sai do đổi góc chụp.
+    detect: Cảnh báo theo camera khi tỷ lệ ảnh mờ hoặc confidence thấp vượt 15% trong 2 phút.
+    respond: Đưa ảnh của camera đó sang làn kiểm tay và yêu cầu hiệu chỉnh camera. Các làn khác tiếp tục.
+  - what: Một GPU worker mất kết nối giữa giờ cao điểm.
+    detect: Ready dưới 3 trong hơn 10 giây ở peak, hoặc tuổi task đầu hàng vượt 25 ms.
+    respond: Giữ các worker đang Ready, tạo pod thay thế và giới hạn tải theo công suất Ready. Chuyển ảnh hết hạn sang kiểm tay.
+  - what: Gateway retry hoặc broker redelivery tạo hai kết quả cho cùng ảnh kiện.
+    detect: Đếm upsert trùng event_id và kết quả đến sau deadline theo camera.
+    respond: Ghi theo khóa idempotency và số thứ tự làn. Một kết quả đã chốt chỉ được gửi một lần cho bộ điều khiển phân loại.
+  - what: Phiên bản model mới thiếu weights hoặc lỗi CUDA khi warmup.
+    detect: startupProbe lỗi, model_ready bằng 0 hoặc smoke test lệch shape.
+    respond: Giữ pod phiên bản cũ nhận việc và rollback image. Pod mới chỉ pull queue khi warmup đạt.

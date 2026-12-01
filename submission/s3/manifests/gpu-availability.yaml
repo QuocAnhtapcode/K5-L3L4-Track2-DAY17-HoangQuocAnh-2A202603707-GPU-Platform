@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: logix-serving
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: parcel-serving-gpu
+  namespace: logix-serving
+spec:
+  hard:
+    requests.nvidia.com/gpu: 4
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: parcel-inference
+  namespace: logix-serving
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: parcel-inference

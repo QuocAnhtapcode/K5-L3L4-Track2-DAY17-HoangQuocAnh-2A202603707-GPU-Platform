@@ -1,0 +1,7 @@
+{
+  "tag": "numpy-transform",
+  "data_wait_ms": 1.2937999999849126,
+  "compute_ms": 15.0167000001602,
+  "time": 1796138891.4231489,
+  "device": "cuda"
+}
